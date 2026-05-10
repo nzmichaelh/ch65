@@ -9,6 +9,7 @@
 
 #include "third_party/incbin/incbin.h"
 
+INCBIN(a1basic, "a1basic.bin");
 INCBIN(wozmon, "wozmon.bin");
 
 namespace ch65 {
@@ -21,6 +22,10 @@ std::array<uint8_t*, 65536 / Apple1::kDecoderSize> Apple1::make_decoder(
   }
   if (!write) {
     decoder[0xFF00 / kDecoderSize] = const_cast<uint8_t*>(gwozmonData);
+    for (size_t i = 0; i < ga1basicSize; i += kDecoderSize) {
+      decoder[(0xE000 + i) / kDecoderSize] =
+          const_cast<uint8_t*>(ga1basicData) + i;
+    }
   }
   decoder[0xD000 / kDecoderSize] = nullptr;
   return decoder;

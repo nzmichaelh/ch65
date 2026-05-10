@@ -19,11 +19,29 @@ add_custom_command(
 )
 add_custom_target(wozmon DEPENDS wozmon.bin)
 
+add_custom_command(
+  OUTPUT a1basic.o
+  COMMAND
+  ${CA65} -g -l a1basic.lst -o a1basic.o ${THIRD_PARTY}/6502/asm/a1basic/a1basic.s
+  DEPENDS ${THIRD_PARTY}/6502/asm/a1basic/a1basic.s
+  VERBATIM
+)
+
+add_custom_command(
+  OUTPUT a1basic.bin
+  COMMAND
+  ${LD65} -C ${THIRD_PARTY}/cc65/cfg/none.cfg
+  -vm -m a1basic.map -o a1basic.bin a1basic.o
+  DEPENDS a1basic.o
+  VERBATIM
+)
+add_custom_target(a1basic DEPENDS a1basic.bin)
+
 add_executable(apple1
         main.cc apple1.cc apple1.h
         ${THIRD_PARTY}/linux_conio/linux_conio.cpp
 )
-add_dependencies(apple1 wozmon)
+add_dependencies(apple1 wozmon a1basic)
 target_include_directories(apple1 PRIVATE
         ${TOP}
         ${CMAKE_CURRENT_BINARY_DIR}
