@@ -7,3 +7,9 @@
 [submodule "third_party/linux_conio"]
 	path = third_party/linux_conio
 	url = https://github.com/Flawww/linux_conio.git
+[submodule "third_party/cc65"]
+	path = third_party/cc65
+	url = https://github.com/cc65/cc65.git
+[submodule "third_party/6502_65C02_functional_tests"]
+	path = third_party/6502_65C02_functional_tests
+	url = https://github.com/amb5l/6502_65C02_functional_tests.git
