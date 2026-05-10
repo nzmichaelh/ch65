@@ -18,9 +18,7 @@ class W65C02v1 {
   W65C02v1() = default;
 
   template <typename... Ts>
-  explicit W65C02v1(Ts&&... args) : board_(std::forward<Ts>(args)...) {
-    regs.ixiy = &regs.ix;
-  }
+  explicit W65C02v1(Ts&&... args) : board_(std::forward<Ts>(args)...) {}
 
   uint16_t pc() { return regs.pc; }
 
@@ -324,9 +322,11 @@ class W65C02v1 {
 
 template <typename Board>
 void W65C02v1<Board>::illegal() {
+#if 0
   std::cerr << std::format("\nillegal near {:x}: {:x} {:x} {:x}\n", regs.pc,
                            board_.fetch(regs.pc - 2), board_.fetch(regs.pc - 1),
                            board_.fetch(regs.pc));
+#endif
 }
 
 #include "w65c02v1-run.h"

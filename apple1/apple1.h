@@ -5,16 +5,13 @@
 #include <iostream>
 #include <span>
 
-#include "third_party/linux_conio/linux_conio.h"
+#include "io/console.h"
 
 namespace ch65 {
 
 class Apple1 {
  public:
-  Apple1() {
-    enable_conio_mode();
-    setup_signal_interceptor();
-  }
+  Apple1(Console* console) : console_(console) {}
 
   // Implements `Board`.
   [[nodiscard]] uint8_t* map(uint16_t address) {
@@ -52,8 +49,8 @@ class Apple1 {
   [[nodiscard]] uint8_t fetch(uint16_t address) { return read(address); }
 
  private:
-  static constexpr int kRamSize = 65536;
-  static constexpr int kDecoderSize = std::min<int>(kRamSize, 256);
+  static constexpr int kRamSize = 4096;
+  static constexpr int kDecoderSize = std::min<int>(kRamSize, 4096);
 
   uint8_t io_read(uint16_t address);
   void io_write(uint16_t address, uint8_t value);
@@ -75,6 +72,9 @@ class Apple1 {
   uint8_t crB = 0xA7;
   uint8_t prB = 0;
   uint8_t ddrB = 0;
+
+  Console* console_;
+  std::optional<uint8_t> ch_;
 };
 
 }  // namespace ch65
