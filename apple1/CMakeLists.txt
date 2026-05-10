@@ -1,3 +1,31 @@
-add_executable(apple1 main.cc apple1.cc apple1.h ${THIRD_PARTY}/linux_conio/linux_conio.cpp)
-target_include_directories(apple1 PRIVATE ${TOP})
+find_program(CA65 ca65 REQUIRED)
+find_program(LD65 ld65 REQUIRED)
+
+add_custom_command(
+  OUTPUT wozmon.o
+  COMMAND
+  ${CA65} -g -l wozmon.lst -o wozmon.o ${THIRD_PARTY}/6502/asm/wozmon/wozmon.s
+  DEPENDS ${THIRD_PARTY}/6502/asm/wozmon/wozmon.s
+  VERBATIM
+)
+
+add_custom_command(
+  OUTPUT wozmon.bin
+  COMMAND
+  ${LD65} -C ${THIRD_PARTY}/cc65/cfg/none.cfg
+  -vm -m wozmon.map -o wozmon.bin wozmon.o
+  DEPENDS wozmon.o
+  VERBATIM
+)
+add_custom_target(wozmon DEPENDS wozmon.bin)
+
+add_executable(apple1
+        main.cc apple1.cc apple1.h
+        ${THIRD_PARTY}/linux_conio/linux_conio.cpp
+)
+add_dependencies(apple1 wozmon)
+target_include_directories(apple1 PRIVATE
+        ${TOP}
+        ${CMAKE_CURRENT_BINARY_DIR}
+)
 target_link_libraries(apple1 PRIVATE w65c02v1)

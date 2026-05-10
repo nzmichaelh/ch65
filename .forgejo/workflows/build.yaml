@@ -28,9 +28,7 @@ jobs:
             > /dev/null
       - name: cc65
         run: make -C ch65/third_party/cc65 -j4
-      - name: build tests
-        run: make -C ch65/third_party/6502_65C02_functional_tests/ca65 PATH=$PWD/ch65/third_party/cc65/bin:$PATH
       - name: configure host
-        run: cmake -Sch65 -Bbuild-host -GNinja -DCMAKE_BUILD_TYPE=Release
+        run: PATH=$PWD/ch65/third_party/cc65/bin:$PATH cmake -Sch65 -Bbuild-host -GNinja -DCMAKE_BUILD_TYPE=Release
       - name: build host
         run: ninja -C build-host

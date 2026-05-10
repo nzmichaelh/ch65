@@ -9,7 +9,7 @@
 
 #include "third_party/incbin/incbin.h"
 
-INCBIN(wozmon, "third_party/apple-1/wozmon.bin");
+INCBIN(wozmon, "wozmon.bin");
 
 namespace ch65 {
 
