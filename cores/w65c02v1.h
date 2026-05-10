@@ -87,7 +87,7 @@ class W65C02v1 {
   }
   Indirect a8_xi() {
     return {.board = board_,
-            .address = board_.read(static_cast<uint8_t>(fetch() + regs.x))};
+            .address = board_.read16(static_cast<uint8_t>(fetch() + regs.x))};
   }
   uint8_t d8() { return fetch(); }
   int8_t r8() { return static_cast<int8_t>(fetch()); }
@@ -118,13 +118,13 @@ class W65C02v1 {
   }
 
   void push8(uint8_t value) {
-    board_.write(0x100 + static_cast<uint8_t>(regs.s), value);
+    board_.write(0x100 + regs.s, value);
     --regs.s;
   }
 
   uint8_t pop8() {
     ++regs.s;
-    return board_.read(0x100 + static_cast<uint8_t>(regs.s - 1));
+    return board_.read(0x100 + regs.s);
   }
 
   void adc(uint8_t right) {
@@ -167,11 +167,8 @@ class W65C02v1 {
   void cli() { regs.f &= ~kIFlag; }
   void clv() { assert(false); }
   void cp(uint8_t left, uint8_t right) {
-    uint16_t result = regs.a - right;
-    regs.f &= ~kCFlag;
-    if (regs.a >= result) {
-      regs.f |= kCFlag;
-    }
+    fast_t result = left + (right ^ 0xFF) + 1;
+    regs.f = (regs.f & ~kCFlag) | ((result >> 8) & kCFlag);
     set_sz(result);
   }
   void cmp(uint8_t right) { cp(regs.a, right); }
