@@ -1,0 +1,14 @@
+manifest:
+  remotes:
+    - name: zephyrproject-rtos
+      url-base: https://github.com/zephyrproject-rtos
+    - name: juju
+      url-base: https://juju.nz/src/michaelh
+
+  projects:
+    - name: zephyr
+      remote: juju
+      revision: ch81
+      import:
+        name-allowlist:
+          - hal_wch
