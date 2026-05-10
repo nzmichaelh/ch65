@@ -1,0 +1,7 @@
+CompileFlags:
+  Add: -Wno-unknown-warning-option
+  Remove:
+   - -fmodule*
+   - -fdeps-format*
+   - -fno-reorder*
+   

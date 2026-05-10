@@ -1,0 +1,308 @@
+#pragma once
+
+#include <array>
+#include <cassert>
+#include <cstddef>
+#include <cstdint>
+#include <format>
+#include <iostream>
+#include <string_view>
+
+// #define TRACK 1
+
+namespace ch65 {
+
+template <typename Board>
+class W65C02v1 {
+ public:
+  W65C02v1() = default;
+
+  template <typename... Ts>
+  explicit W65C02v1(Ts&&... args) : board_(std::forward<Ts>(args)...) {
+    regs.ixiy = &regs.ix;
+  }
+
+  uint16_t pc() { return regs.pc; }
+
+  void reset(uint16_t pc) { regs = {.s = 0xFD, .f = 0x30, .pc = pc}; }
+
+  void run();
+  Board& board() { return board_; }
+
+ private:
+  using fast_t = std::uint_fast32_t;
+
+  struct Regs {
+    uint8_t a;
+    uint8_t x;
+    uint8_t y;
+    uint8_t s;
+    uint8_t f;
+
+    uint16_t pc;
+  };
+
+  struct Indirect {
+    Board& board;
+    uint16_t address;
+
+    operator uint8_t&() {
+      if (uint8_t* ptr = board.map(address); ptr != nullptr) {
+        return *ptr;
+      }
+      return *(uint8_t*)(nullptr);
+    }
+
+    void write(uint8_t value) { board.write(address, value); }
+    void write16(uint16_t value) { board.write16(address, value); }
+    uint8_t read() { return board.read(address); }
+    uint16_t read16() { return board.read16(address); }
+  };
+
+  Indirect indirect(uint16_t value);
+
+  uint8_t fetch() { return board_.fetch(regs.pc++); }
+  uint16_t fetch16() { return fetch() | (fetch() << 8); }
+
+  Indirect a16() { return {.board = board_, .address = fetch16()}; }
+  Indirect a16i() { return {.board = board_, .address = fetch16()}; }
+  Indirect a16_x() {
+    return {.board = board_,
+            .address = static_cast<uint16_t>(fetch16() + regs.x)};
+  }
+  Indirect a16_y() {
+    return {.board = board_,
+            .address = static_cast<uint16_t>(fetch16() + regs.y)};
+  }
+  Indirect a8() { return {.board = board_, .address = fetch()}; }
+  Indirect a8i_y() {
+    return {.board = board_,
+            .address = static_cast<uint16_t>(board_.read16(fetch()) + regs.y)};
+  }
+  Indirect a8_x() {
+    return {.board = board_, .address = static_cast<uint8_t>(fetch() + regs.x)};
+  }
+  Indirect a8_y() {
+    return {.board = board_, .address = static_cast<uint8_t>(fetch() + regs.y)};
+  }
+  Indirect a8_xi() {
+    return {.board = board_,
+            .address = board_.read(static_cast<uint8_t>(fetch() + regs.x))};
+  }
+  uint8_t d8() { return fetch(); }
+  int8_t r8() { return static_cast<int8_t>(fetch()); }
+
+  void set_sz(uint8_t value) {
+    regs.f = (regs.f & ~(kNFlag | kZFlag)) | (value & kNFlag);
+    if (value == 0) {
+      regs.f |= kZFlag;
+    }
+  }
+
+  void set_z(uint8_t value) {
+    if (value == 0) {
+      regs.f |= kZFlag;
+    } else {
+      regs.f &= ~kZFlag;
+    }
+  }
+
+  void push16(uint16_t value) {
+    regs.s -= 2;
+    board_.write16(0x100 + static_cast<uint8_t>(regs.s + 1), value);
+  }
+
+  uint16_t pop16() {
+    regs.s += 2;
+    return board_.read16(0x100 + static_cast<uint8_t>(regs.s - 1));
+  }
+
+  void push8(uint8_t value) {
+    board_.write(0x100 + static_cast<uint8_t>(regs.s), value);
+    --regs.s;
+  }
+
+  uint8_t pop8() {
+    ++regs.s;
+    return board_.read(0x100 + static_cast<uint8_t>(regs.s - 1));
+  }
+
+  void adc(uint8_t right) {
+    fast_t result = regs.a + right + (regs.f & kCFlag);
+    regs.f = (regs.f & ~kCFlag) | ((result >> 8) & kCFlag);
+    set_sz(result);
+    regs.a = result;
+  }
+  void and_(uint8_t right) {
+    regs.a &= right;
+    set_sz(regs.a);
+  }
+  void asl(uint8_t& right) {
+    fast_t result = right << 1;
+    regs.f = (regs.f & ~kCFlag) | (result >> 8);
+    right = result;
+    set_sz(right);
+  }
+  void bit(Indirect right) { bit(right.read()); }
+  void bit(uint8_t right) {
+    regs.f = (regs.f & 0x3F) | (right & 0xC0);
+    set_z(regs.a & right);
+  }
+  void br(int8_t right, bool take) {
+    if (take) {
+      regs.pc += right;
+    }
+  }
+  void brk() { assert(false); }
+  void bcc(int8_t right) { br(right, (regs.f & kCFlag) == 0); }
+  void bcs(int8_t right) { br(right, (regs.f & kCFlag) != 0); }
+  void beq(int8_t right) { br(right, (regs.f & kZFlag) != 0); }
+  void bmi(int8_t right) { br(right, (regs.f & kNFlag) != 0); }
+  void bne(int8_t right) { br(right, (regs.f & kZFlag) == 0); }
+  void bpl(int8_t right) { br(right, (regs.f & kNFlag) == 0); }
+  void bvc(uint8_t right) { br(right, (regs.f & kVFlag) == 0); }
+  void bvs(uint8_t right) { br(right, (regs.f & kVFlag) != 0); }
+  void clc() { assert(false); }
+  void cld() { regs.f &= ~kDFlag; }
+  void cli() { regs.f &= ~kIFlag; }
+  void clv() { assert(false); }
+  void cp(uint8_t left, uint8_t right) {
+    uint16_t result = regs.a - right;
+    regs.f &= ~kCFlag;
+    if (regs.a >= result) {
+      regs.f |= kCFlag;
+    }
+    set_sz(result);
+  }
+  void cmp(uint8_t right) { cp(regs.a, right); }
+  void cpx(uint8_t right) { cp(regs.x, right); }
+  void cpy(uint8_t right) { cp(regs.y, right); }
+  void dec(uint8_t right) { assert(false); }
+  void dex() {
+    --regs.x;
+    set_sz(regs.x);
+  }
+  void dey() {
+    --regs.y;
+    set_sz(regs.y);
+  }
+  void eor(uint8_t right) {
+    regs.a ^= right;
+    set_sz(regs.a);
+  }
+  void inc(uint8_t& right) {
+    ++right;
+    set_sz(right);
+  }
+  void inx() {
+    ++regs.x;
+    set_sz(regs.x);
+  }
+  void iny() {
+    ++regs.y;
+    set_sz(regs.y);
+  }
+  void jmp(Indirect right) { regs.pc = right.address; }
+  void jsr(Indirect right) {
+    push16(regs.pc);
+    regs.pc = right.address;
+  }
+  void lda(Indirect right) { lda(right.read()); }
+  void lda(uint8_t right) {
+    regs.a = right;
+    set_sz(right);
+  }
+  void ldx(uint8_t right) {
+    regs.x = right;
+    set_sz(right);
+  }
+  void ldy(uint8_t right) {
+    regs.y = right;
+    set_sz(right);
+  }
+  void lsr(uint8_t& right) {
+    regs.f = (regs.f & ~kCFlag) | (right & 1);
+    right >>= 1;
+    set_sz(right);
+  }
+
+  void nop() { assert(false); }
+  void ora(uint8_t right) {
+    regs.a |= right;
+    set_sz(regs.a);
+  }
+  void pha() { push8(regs.a); }
+  void php() { push8(regs.f | kBFlag); }
+  void pla() { regs.a = pop8(); }
+  void plp() { regs.f = pop8() | kConstantFlag; }
+  void rol(uint8_t& right) {
+    fast_t result = (right << 1) | (regs.f & kCFlag);
+    set_sz(result);
+    regs.f = (regs.f & ~kCFlag) | (result >> 8);
+    right = result;
+  }
+  void ror(uint8_t right) { assert(false); }
+  void rti() { assert(false); }
+  void rts() { regs.pc = pop16(); }
+  void sbc(uint8_t right) {
+    // TODO: Decimal
+    fast_t value = right ^ 0xFF;
+    fast_t result = regs.a + value + (regs.f & kCFlag);
+    // TODO: overflow
+    regs.f = (regs.f & ~kCFlag) | ((result >> 8) & kCFlag);
+    regs.a = result;
+    set_sz(result);
+  }
+  void sec() { assert(false); }
+  void sed() { assert(false); }
+  void sei() { assert(false); }
+  void sta(Indirect right) { right.write(regs.a); }
+  void sta(uint8_t& right) { right = regs.a; }
+  void stx(Indirect right) { right.write(regs.x); };
+  void stx(uint8_t& right) { right = regs.x; };
+  void sty(Indirect right) { right.write(regs.y); }
+  void sty(uint8_t& right) { right = regs.y; }
+  void tax() {
+    regs.x = regs.a;
+    set_sz(regs.x);
+  }
+  void tay() { assert(false); }
+  void tsx() { assert(false); }
+  void txa() { assert(false); }
+  void txs() { assert(false); }
+  void tya() { assert(false); }
+  void illegal();
+
+  static constexpr int kCShift = 0;
+  static constexpr int kZShift = 1;
+  static constexpr int kIShift = 2;
+  static constexpr int kDShift = 3;
+  static constexpr int kBShift = 4;
+  static constexpr int kVShift = 6;
+  static constexpr int kNShift = 7;
+
+  static constexpr int kCFlag = 1U << kCShift;
+  static constexpr int kZFlag = 1U << kZShift;
+  static constexpr int kIFlag = 1U << kIShift;
+  static constexpr int kDFlag = 1U << kDShift;
+  static constexpr int kBFlag = 1U << kBShift;
+  static constexpr int kConstantFlag = 0x20;
+  static constexpr int kVFlag = 1U << kVShift;
+  static constexpr int kNFlag = 1U << kNShift;
+
+  Regs regs = {};
+  Board board_;
+};
+
+// Implementation
+
+template <typename Board>
+void W65C02v1<Board>::illegal() {
+  std::cerr << std::format("\nillegal near {:x}: {:x} {:x} {:x}\n", regs.pc,
+                           board_.fetch(regs.pc - 2), board_.fetch(regs.pc - 1),
+                           board_.fetch(regs.pc));
+}
+
+#include "w65c02v1-run.h"
+
+}  // namespace ch65

@@ -1,0 +1,9 @@
+[submodule "third_party/c64ref"]
+	path = third_party/c64ref
+	url = https://github.com/mist64/c64ref.git
+[submodule "third_party/incbin"]
+	path = third_party/incbin
+	url = https://github.com/graphitemaster/incbin.git
+[submodule "third_party/linux_conio"]
+	path = third_party/linux_conio
+	url = https://github.com/Flawww/linux_conio.git
