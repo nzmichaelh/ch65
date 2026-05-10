@@ -65,7 +65,9 @@ class W65C02v1 {
   uint16_t fetch16() { return fetch() | (fetch() << 8); }
 
   Indirect a16() { return {.board = board_, .address = fetch16()}; }
-  Indirect a16i() { return {.board = board_, .address = fetch16()}; }
+  Indirect a16i() {
+    return {.board = board_, .address = board_.read16(fetch16())};
+  }
   Indirect a16_x() {
     return {.board = board_,
             .address = static_cast<uint16_t>(fetch16() + regs.x)};
