@@ -30,6 +30,23 @@ class W65C02v1 {
  private:
   using fast_t = std::uint_fast32_t;
 
+  static constexpr int kCShift = 0;
+  static constexpr int kZShift = 1;
+  static constexpr int kIShift = 2;
+  static constexpr int kDShift = 3;
+  static constexpr int kBShift = 4;
+  static constexpr int kVShift = 6;
+  static constexpr int kNShift = 7;
+
+  static constexpr int kCFlag = 1U << kCShift;
+  static constexpr int kZFlag = 1U << kZShift;
+  static constexpr int kIFlag = 1U << kIShift;
+  static constexpr int kDFlag = 1U << kDShift;
+  static constexpr int kBFlag = 1U << kBShift;
+  static constexpr int kConstantFlag = 0x20;
+  static constexpr int kVFlag = 1U << kVShift;
+  static constexpr int kNFlag = 1U << kNShift;
+
   struct Regs {
     uint8_t a;
     uint8_t x;
@@ -92,11 +109,40 @@ class W65C02v1 {
   uint8_t d8() { return fetch(); }
   int8_t r8() { return static_cast<int8_t>(fetch()); }
 
+  static constexpr uint8_t sz_flags_[256] = {
+      kZFlag, 0,      0,      0,      0,      0,      0,      0,      0,
+      0,      0,      0,      0,      0,      0,      0,      0,      0,
+      0,      0,      0,      0,      0,      0,      0,      0,      0,
+      0,      0,      0,      0,      0,      0,      0,      0,      0,
+      0,      0,      0,      0,      0,      0,      0,      0,      0,
+      0,      0,      0,      0,      0,      0,      0,      0,      0,
+      0,      0,      0,      0,      0,      0,      0,      0,      0,
+      0,      0,      0,      0,      0,      0,      0,      0,      0,
+      0,      0,      0,      0,      0,      0,      0,      0,      0,
+      0,      0,      0,      0,      0,      0,      0,      0,      0,
+      0,      0,      0,      0,      0,      0,      0,      0,      0,
+      0,      0,      0,      0,      0,      0,      0,      0,      0,
+      0,      0,      0,      0,      0,      0,      0,      0,      0,
+      0,      0,      0,      0,      0,      0,      0,      0,      0,
+      0,      0,      kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag,
+      kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag,
+      kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag,
+      kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag,
+      kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag,
+      kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag,
+      kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag,
+      kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag,
+      kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag,
+      kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag,
+      kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag,
+      kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag,
+      kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag,
+      kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag, kNFlag,
+      kNFlag, kNFlag, kNFlag, kNFlag,
+  };
+
   void set_sz(uint8_t value) {
-    regs.f = (regs.f & ~(kNFlag | kZFlag)) | (value & kNFlag);
-    if (value == 0) {
-      regs.f |= kZFlag;
-    }
+    regs.f = (regs.f & ~(kNFlag | kZFlag)) | sz_flags_[value];
   }
 
   void set_z(uint8_t value) {
@@ -296,23 +342,6 @@ class W65C02v1 {
     set_sz(regs.a);
   }
   void illegal();
-
-  static constexpr int kCShift = 0;
-  static constexpr int kZShift = 1;
-  static constexpr int kIShift = 2;
-  static constexpr int kDShift = 3;
-  static constexpr int kBShift = 4;
-  static constexpr int kVShift = 6;
-  static constexpr int kNShift = 7;
-
-  static constexpr int kCFlag = 1U << kCShift;
-  static constexpr int kZFlag = 1U << kZShift;
-  static constexpr int kIFlag = 1U << kIShift;
-  static constexpr int kDFlag = 1U << kDShift;
-  static constexpr int kBFlag = 1U << kBShift;
-  static constexpr int kConstantFlag = 0x20;
-  static constexpr int kVFlag = 1U << kVShift;
-  static constexpr int kNFlag = 1U << kNShift;
 
   Regs regs = {};
   Board board_;

@@ -20,11 +20,12 @@ class Apple1 {
     }
     return nullptr;
   }
+
   [[nodiscard]] uint8_t read(uint16_t address) {
-    if (const uint8_t* p = map(address); p != nullptr) {
-      return *p;
+    if (address < kDecoderSize) {
+      return ram_[address];
     } else {
-      return io_read(address);
+      return read_slow(address);
     }
   }
 
@@ -33,11 +34,10 @@ class Apple1 {
   }
 
   void write(uint16_t address, uint8_t value) {
-    if (uint8_t* page = write_decoder_[address / kDecoderSize];
-        page != nullptr) {
-      page[address % kDecoderSize] = value;
+    if (address < kDecoderSize) {
+      ram_[address] = value;
     } else {
-      io_write(address, value);
+      write_slow(address, value);
     }
   }
 
@@ -46,32 +46,44 @@ class Apple1 {
     write(address + 1, value >> 8);
   }
 
-  [[nodiscard]] uint8_t fetch(uint16_t address) { return read(address); }
+  [[nodiscard]] uint8_t fetch(uint16_t address) {
+    if (address >= kBasicStart) {
+      return rom_[address];
+    } else {
+      return read_slow(address);
+    }
+  }
 
  private:
+  static constexpr int kBasicStart = 0xE000;
   static constexpr int kRamSize = 4096;
   static constexpr int kDecoderSize = std::min<int>(kRamSize, 4096);
 
   uint8_t io_read(uint16_t address);
   void io_write(uint16_t address, uint8_t value);
+  uint8_t read_slow(uint16_t address);
+  void write_slow(uint16_t address, uint8_t value);
 
   static std::array<uint8_t*, 65536 / kDecoderSize> make_decoder(
       std::span<uint8_t> ram, bool write);
+  static const uint8_t* make_rom();
 
-  std::array<uint8_t, kRamSize> ram_ = {};
   const std::array<uint8_t*, 65536 / kDecoderSize> decoder_ =
       make_decoder(ram_, false);
 
   const std::array<uint8_t*, 65536 / kDecoderSize> write_decoder_ =
       make_decoder(ram_, true);
 
-  uint8_t crA = 0xA7;
-  uint8_t prA = 0;
-  uint8_t ddrA = 0;
+  const uint8_t* rom_ = make_rom();
+  std::array<uint8_t, kRamSize> ram_ = {};
 
-  uint8_t crB = 0xA7;
-  uint8_t prB = 0;
-  uint8_t ddrB = 0;
+  uint8_t cr_a_ = 0xA7;
+  uint8_t pr_a_ = 0;
+  uint8_t ddr_a_ = 0;
+
+  uint8_t cr_b_ = 0xA7;
+  uint8_t pr_b_ = 0;
+  uint8_t ddr_b_ = 0;
 
   Console* console_;
   std::optional<uint8_t> ch_;

@@ -9,8 +9,7 @@
 
 #include "third_party/incbin/incbin.h"
 
-INCBIN(a1basic, "a1basic.bin");
-INCBIN(wozmon, "wozmon.bin");
+INCBIN(rom, "rom.bin");
 
 namespace ch65 {
 
@@ -21,50 +20,65 @@ std::array<uint8_t*, 65536 / Apple1::kDecoderSize> Apple1::make_decoder(
     decoder[i / kDecoderSize] = ram.data() + i;
   }
   if (!write) {
-    decoder[0xFF00 / kDecoderSize] =
-        const_cast<uint8_t*>(gwozmonData) - kDecoderSize + gwozmonSize;
-    for (size_t i = 0; i < ga1basicSize; i += kDecoderSize) {
-      decoder[(0xE000 + i) / kDecoderSize] =
-          const_cast<uint8_t*>(ga1basicData) + i;
+    for (size_t i = 0; i < gromSize; i += kDecoderSize) {
+      decoder[(0xE000 + i) / kDecoderSize] = const_cast<uint8_t*>(gromData) + i;
     }
   }
   decoder[0xD000 / kDecoderSize] = nullptr;
   return decoder;
 }
 
+const uint8_t* Apple1::make_rom() { return gromData - kBasicStart; }
+
+uint8_t Apple1::read_slow(uint16_t address) {
+  if (const uint8_t* p = map(address); p != nullptr) {
+    return *p;
+  } else {
+    return io_read(address);
+  }
+}
+
+void Apple1::write_slow(uint16_t address, uint8_t value) {
+  if (uint8_t* page = write_decoder_[address / kDecoderSize]; page != nullptr) {
+    page[address % kDecoderSize] = value;
+  } else {
+    io_write(address, value);
+  }
+}
+
 uint8_t Apple1::io_read(uint16_t address) {
   // std::cerr << std::format("<- {:x}\n", address);
   switch (address) {
     case 0xd010:
-      if (crA & 0x4) {
+      if (cr_a_ & 0x4) {
         int ch = ch_.value_or(0);
         ch_.reset();
         if (ch == 0x0A) {
           ch = 0x0D;
         }
-        prA = ch | 0x80;
-        return prA;
+        pr_a_ = ch | 0x80;
+        return pr_a_;
       } else {
-        return ddrA;
+        return ddr_a_;
       }
     case 0xd011:
       if (!ch_) {
         ch_ = console_->getch();
       }
       if (ch_) {
-        crA |= 0x80;
+        cr_a_ |= 0x80;
       } else {
-        crA &= 0x7f;
+        cr_a_ &= 0x7f;
       }
-      return crA;
+      return cr_a_;
     case 0xd012:
-      if (crB & 0x4) {
-        return prB;
+      if (cr_b_ & 0x4) {
+        return pr_b_;
       } else {
-        return ddrB;
+        return ddr_b_;
       }
     case 0xd013:
-      return crB;
+      return cr_b_;
     default:
       return 0xFF;
   }
@@ -75,32 +89,32 @@ void Apple1::io_write(uint16_t address, uint8_t value) {
 
   switch (address) {
     case 0xd010:
-      if (crA & 0x4) {
-        prA = value;
+      if (cr_a_ & 0x4) {
+        pr_a_ = value;
       } else {
-        ddrA = value;
+        ddr_a_ = value;
       }
       break;
     case 0xd011:
-      crA = value;
+      cr_a_ = value;
       break;
     case 0xd012:
-      if (crB & 0x4) {
-        prB = value & 0x7f;
-        if (prB == '\r') {
+      if (cr_b_ & 0x4) {
+        pr_b_ = value & 0x7f;
+        if (pr_b_ == '\r') {
           printf("\r\n");
-        } else if (prB < ' ') {
+        } else if (pr_b_ < ' ') {
           putchar('?');
         } else {
-          putchar(prB);
+          putchar(pr_b_);
         }
         fflush(stdout);
       } else {
-        ddrB = value;
+        ddr_b_ = value;
       }
       break;
     case 0xd013:
-      crB = value;
+      cr_b_ = value;
       break;
   }
 }

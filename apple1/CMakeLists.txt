@@ -35,13 +35,21 @@ add_custom_command(
   DEPENDS a1basic.o
   VERBATIM
 )
-add_custom_target(a1basic DEPENDS a1basic.bin)
+
+add_custom_command(
+  OUTPUT rom.bin
+  COMMAND
+  ${Python3_EXECUTABLE} ${TOP}/tools/mixrom.py
+  DEPENDS a1basic.bin wozmon.bin
+  VERBATIM
+)
+add_custom_target(rom DEPENDS rom.bin)
 
 add_executable(apple1
         main.cc apple1.cc apple1.h
         ${THIRD_PARTY}/linux_conio/linux_conio.cpp
 )
-add_dependencies(apple1 wozmon a1basic)
+add_dependencies(apple1 rom)
 target_include_directories(apple1 PRIVATE
         ${TOP}
         ${CMAKE_CURRENT_BINARY_DIR}

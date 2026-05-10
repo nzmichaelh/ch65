@@ -139,29 +139,27 @@ def goto_suffix(emit):
         """
     _illegal:
         illegal();
-    _exit:
         }
     """
     )
 
+USE_NEXT = False
 
 def goto_implement(emit, top):
     goto_prefix(emit)
     goto_dispatch(emit, top)
-    emit("_next:")
-    if False:
-        emit(
-            """std::cerr << std::format(
-        "{:x} fetch {:x} a {:x} x {:x} y {:x} s {:x} f {:x}\\n", regs.pc,
-        board_.fetch(regs.pc), regs.a, regs.x, regs.y, regs.s, regs.f);"""
-        )
+    if USE_NEXT:
+        emit("_next:")
     emit("goto *dispatch[fetch()];")
     for instruction in top:
         emit(
             f"""_{func_name(instruction)}:
-            {cname(instruction.opcode)}({remap_operand(instruction.operands)});
-            goto _next;"""
+            {cname(instruction.opcode)}({remap_operand(instruction.operands)});"""
         )
+        if USE_NEXT:
+            emit("goto _next;")
+        else:
+            emit("goto *dispatch[fetch()];")
     goto_suffix(emit)
 
 

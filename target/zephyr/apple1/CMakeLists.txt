@@ -50,12 +50,21 @@ add_custom_command(
 )
 add_custom_target(a1basic DEPENDS a1basic.bin)
 
+add_custom_command(
+  OUTPUT rom.bin
+  COMMAND
+  ${Python3_EXECUTABLE} ${TOP}/tools/mixrom.py
+  DEPENDS a1basic.bin wozmon.bin
+  VERBATIM
+)
+add_custom_target(rom DEPENDS rom.bin)
+
 target_sources(app PRIVATE
   main.cc
   ${TOP}/apple1/apple1.h
   ${TOP}/apple1/apple1.cc
 )
-add_dependencies(app w65c02v1 a1basic wozmon)
+add_dependencies(app w65c02v1 rom)
 
 target_include_directories(app PRIVATE
   ${TOP}
