@@ -1,0 +1,32 @@
+on:
+  push:
+
+jobs:
+  core:
+    runs-on: debian-amd64
+    container:
+      image: debian:testing
+    steps:
+      - name: setup
+        run: |
+          apt update -qq > /dev/null
+          apt -qq install -y -qq --no-install-recommends \
+            git wget curl xz-utils ca-certificates cmake git \
+            > /dev/null
+      - name: checkout
+        run: |
+          git clone --recurse-submodules https://juju.nz/src/$GITHUB_REPOSITORY.git ch65
+          cd ch65 && git checkout $GITHUB_SHA
+      - name: build deps
+        run: |
+          apt -qq install -y -qq --no-install-recommends \
+            git cmake ninja-build gperf \
+            ccache dfu-util device-tree-compiler wget curl \
+            python3-dev python3-pip python3-setuptools python3-tk python3-wheel xz-utils file \
+            make gcc gcc-multilib g++-multilib libsdl2-dev libmagic1 python3-virtualenv \
+            unzip clang-format libfmt-dev python3-click python3-pyparsing \
+            > /dev/null
+      - name: configure host
+        run: cmake -Sch65 -Bbuild-host -GNinja -DCMAKE_BUILD_TYPE=Release
+      - name: build host
+        run: ninja -C build-host
