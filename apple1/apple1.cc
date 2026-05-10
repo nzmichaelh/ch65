@@ -80,6 +80,8 @@ void Apple1::io_write(uint16_t address, uint8_t value) {
         prB = value & 0x7f;
         if (prB == '\r') {
           printf("\r\n");
+        } else if (prB < ' ') {
+          putchar('?');
         } else {
           putchar(prB);
         }

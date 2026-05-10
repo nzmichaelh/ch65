@@ -155,7 +155,13 @@ class W65C02v1 {
       regs.pc += right;
     }
   }
-  void brk() { assert(false); }
+  void brk() {
+    ++regs.pc;
+    push16(regs.pc);
+    push8(regs.f | kBFlag);
+    regs.f |= kIFlag;
+    regs.pc = board_.read16(0xFFFE);
+  }
   void bcc(int8_t right) { br(right, (regs.f & kCFlag) == 0); }
   void bcs(int8_t right) { br(right, (regs.f & kCFlag) != 0); }
   void beq(int8_t right) { br(right, (regs.f & kZFlag) != 0); }
@@ -164,10 +170,10 @@ class W65C02v1 {
   void bpl(int8_t right) { br(right, (regs.f & kNFlag) == 0); }
   void bvc(uint8_t right) { br(right, (regs.f & kVFlag) == 0); }
   void bvs(uint8_t right) { br(right, (regs.f & kVFlag) != 0); }
-  void clc() { assert(false); }
+  void clc() { regs.f &= ~kCFlag; }
   void cld() { regs.f &= ~kDFlag; }
   void cli() { regs.f &= ~kIFlag; }
-  void clv() { assert(false); }
+  void clv() { regs.f &= ~kVFlag; }
   void cp(uint8_t left, uint8_t right) {
     fast_t result = left + (right ^ 0xFF) + 1;
     regs.f = (regs.f & ~kCFlag) | ((result >> 8) & kCFlag);
@@ -176,15 +182,13 @@ class W65C02v1 {
   void cmp(uint8_t right) { cp(regs.a, right); }
   void cpx(uint8_t right) { cp(regs.x, right); }
   void cpy(uint8_t right) { cp(regs.y, right); }
-  void dec(uint8_t right) { assert(false); }
-  void dex() {
-    --regs.x;
-    set_sz(regs.x);
+  void dec(uint8_t& right) {
+    --right;
+    set_sz(right);
   }
-  void dey() {
-    --regs.y;
-    set_sz(regs.y);
-  }
+  void dex() { dec(regs.x); }
+  void dey() { dec(regs.y); }
+
   void eor(uint8_t right) {
     regs.a ^= right;
     set_sz(regs.a);
@@ -225,14 +229,17 @@ class W65C02v1 {
     set_sz(right);
   }
 
-  void nop() { assert(false); }
+  void nop() {}
   void ora(uint8_t right) {
     regs.a |= right;
     set_sz(regs.a);
   }
   void pha() { push8(regs.a); }
   void php() { push8(regs.f | kBFlag); }
-  void pla() { regs.a = pop8(); }
+  void pla() {
+    regs.a = pop8();
+    set_sz(regs.a);
+  }
   void plp() { regs.f = pop8() | kConstantFlag; }
   void rol(uint8_t& right) {
     fast_t result = (right << 1) | (regs.f & kCFlag);
@@ -240,8 +247,16 @@ class W65C02v1 {
     regs.f = (regs.f & ~kCFlag) | (result >> 8);
     right = result;
   }
-  void ror(uint8_t right) { assert(false); }
-  void rti() { assert(false); }
+  void ror(uint8_t& right) {
+    fast_t result = (right >> 1) | ((regs.f & kCFlag) << 7);
+    regs.f = (regs.f & ~kCFlag) | (right & kCFlag);
+    right = result;
+    set_sz(right);
+  }
+  void rti() {
+    regs.f = pop8() | kConstantFlag;
+    regs.pc = pop16();
+  }
   void rts() { regs.pc = pop16(); }
   void sbc(uint8_t right) {
     // TODO: Decimal
@@ -252,9 +267,9 @@ class W65C02v1 {
     regs.a = result;
     set_sz(result);
   }
-  void sec() { assert(false); }
-  void sed() { assert(false); }
-  void sei() { assert(false); }
+  void sec() { regs.f |= kCFlag; }
+  void sed() { regs.f |= kDFlag; }
+  void sei() { regs.f |= kIFlag; }
   void sta(Indirect right) { right.write(regs.a); }
   void sta(uint8_t& right) { right = regs.a; }
   void stx(Indirect right) { right.write(regs.x); };
@@ -265,11 +280,23 @@ class W65C02v1 {
     regs.x = regs.a;
     set_sz(regs.x);
   }
-  void tay() { assert(false); }
-  void tsx() { assert(false); }
-  void txa() { assert(false); }
-  void txs() { assert(false); }
-  void tya() { assert(false); }
+  void tay() {
+    regs.y = regs.a;
+    set_sz(regs.y);
+  }
+  void tsx() {
+    regs.x = regs.s;
+    set_sz(regs.x);
+  }
+  void txa() {
+    regs.a = regs.x;
+    set_sz(regs.a);
+  }
+  void txs() { regs.s = regs.x; }
+  void tya() {
+    regs.a = regs.y;
+    set_sz(regs.a);
+  }
   void illegal();
 
   static constexpr int kCShift = 0;
