@@ -22,7 +22,7 @@ class W65C02v1 {
 
   uint16_t pc() { return regs.pc; }
 
-  void reset(uint16_t pc) { regs = {.s = 0xFD, .f = 0x30, .pc = pc}; }
+  void reset(uint16_t pc) { regs = {.s = 0xFD, .fo = 0x30, .pc = pc}; }
 
   void run();
   Board& board() { return board_; }
@@ -52,7 +52,9 @@ class W65C02v1 {
     uint8_t x;
     uint8_t y;
     uint8_t s;
-    uint8_t f;
+    uint8_t fc;   // C flag
+    uint8_t fnz;  // N and Z flags
+    uint8_t fo;   // All other flags
 
     uint16_t pc;
   };
@@ -141,15 +143,13 @@ class W65C02v1 {
       kNFlag, kNFlag, kNFlag, kNFlag,
   };
 
-  void set_sz(uint8_t value) {
-    regs.f = (regs.f & ~(kNFlag | kZFlag)) | sz_flags_[value];
-  }
+  void set_sz(uint8_t value) { regs.fnz = sz_flags_[value]; }
 
   void set_z(uint8_t value) {
     if (value == 0) {
-      regs.f |= kZFlag;
+      regs.fnz |= kZFlag;
     } else {
-      regs.f &= ~kZFlag;
+      regs.fnz &= ~kZFlag;
     }
   }
 
@@ -174,8 +174,8 @@ class W65C02v1 {
   }
 
   void adc(uint8_t right) {
-    fast_t result = regs.a + right + (regs.f & kCFlag);
-    regs.f = (regs.f & ~kCFlag) | ((result >> 8) & kCFlag);
+    fast_t result = regs.a + right + regs.fc;
+    regs.fc = (result >> 8) & kCFlag;
     set_sz(result);
     regs.a = result;
   }
@@ -185,13 +185,14 @@ class W65C02v1 {
   }
   void asl(uint8_t& right) {
     fast_t result = right << 1;
-    regs.f = (regs.f & ~kCFlag) | (result >> 8);
+    regs.fc = result >> 8;
     right = result;
     set_sz(right);
   }
   void bit(Indirect right) { bit(right.read()); }
   void bit(uint8_t right) {
-    regs.f = (regs.f & 0x3F) | (right & 0xC0);
+    regs.fo = (regs.fo & ~kVFlag) | (right & kVFlag);
+    regs.fnz = right & kNFlag;
     set_z(regs.a & right);
   }
   void br(int8_t right, bool take) {
@@ -202,25 +203,25 @@ class W65C02v1 {
   void brk() {
     ++regs.pc;
     push16(regs.pc);
-    push8(regs.f | kBFlag);
-    regs.f |= kIFlag;
+    php();
+    regs.fo |= kIFlag;
     regs.pc = board_.read16(0xFFFE);
   }
-  void bcc(int8_t right) { br(right, (regs.f & kCFlag) == 0); }
-  void bcs(int8_t right) { br(right, (regs.f & kCFlag) != 0); }
-  void beq(int8_t right) { br(right, (regs.f & kZFlag) != 0); }
-  void bmi(int8_t right) { br(right, (regs.f & kNFlag) != 0); }
-  void bne(int8_t right) { br(right, (regs.f & kZFlag) == 0); }
-  void bpl(int8_t right) { br(right, (regs.f & kNFlag) == 0); }
-  void bvc(uint8_t right) { br(right, (regs.f & kVFlag) == 0); }
-  void bvs(uint8_t right) { br(right, (regs.f & kVFlag) != 0); }
-  void clc() { regs.f &= ~kCFlag; }
-  void cld() { regs.f &= ~kDFlag; }
-  void cli() { regs.f &= ~kIFlag; }
-  void clv() { regs.f &= ~kVFlag; }
+  void bcc(int8_t right) { br(right, regs.fc == 0); }
+  void bcs(int8_t right) { br(right, regs.fc != 0); }
+  void beq(int8_t right) { br(right, (regs.fnz & kZFlag) != 0); }
+  void bmi(int8_t right) { br(right, (regs.fnz & kNFlag) != 0); }
+  void bne(int8_t right) { br(right, (regs.fnz & kZFlag) == 0); }
+  void bpl(int8_t right) { br(right, (regs.fnz & kNFlag) == 0); }
+  void bvc(uint8_t right) { br(right, (regs.fo & kVFlag) == 0); }
+  void bvs(uint8_t right) { br(right, (regs.fo & kVFlag) != 0); }
+  void clc() { regs.fc = 0; }
+  void cld() { regs.fo &= ~kDFlag; }
+  void cli() { regs.fo &= ~kIFlag; }
+  void clv() { regs.fo &= ~kVFlag; }
   void cp(uint8_t left, uint8_t right) {
     fast_t result = left + (right ^ 0xFF) + 1;
-    regs.f = (regs.f & ~kCFlag) | ((result >> 8) & kCFlag);
+    regs.fc = (result >> 8) & kCFlag;
     set_sz(result);
   }
   void cmp(uint8_t right) { cp(regs.a, right); }
@@ -268,7 +269,7 @@ class W65C02v1 {
     set_sz(right);
   }
   void lsr(uint8_t& right) {
-    regs.f = (regs.f & ~kCFlag) | (right & 1);
+    regs.fc = right & kCFlag;
     right >>= 1;
     set_sz(right);
   }
@@ -279,41 +280,47 @@ class W65C02v1 {
     set_sz(regs.a);
   }
   void pha() { push8(regs.a); }
-  void php() { push8(regs.f | kBFlag); }
+  void php() { push8(regs.fc | regs.fnz | regs.fo | kBFlag); }
   void pla() {
     regs.a = pop8();
     set_sz(regs.a);
   }
-  void plp() { regs.f = pop8() | kConstantFlag; }
+  void plp() {
+    uint8_t flags = pop8();
+    regs.fc = flags & kCFlag;
+    regs.fnz = flags & (kNFlag | kZFlag);
+    regs.fo = (flags & ~(kCFlag | kNFlag | kZFlag)) | kConstantFlag;
+  }
+
   void rol(uint8_t& right) {
-    fast_t result = (right << 1) | (regs.f & kCFlag);
+    fast_t result = (right << 1) | regs.fc;
     set_sz(result);
-    regs.f = (regs.f & ~kCFlag) | (result >> 8);
+    regs.fc = (result >> 8) & kCFlag;
     right = result;
   }
   void ror(uint8_t& right) {
-    fast_t result = (right >> 1) | ((regs.f & kCFlag) << 7);
-    regs.f = (regs.f & ~kCFlag) | (right & kCFlag);
+    fast_t result = (right >> 1) | (regs.fc << 7);
+    regs.fc = right & kCFlag;
     right = result;
     set_sz(right);
   }
   void rti() {
-    regs.f = pop8() | kConstantFlag;
+    plp();
     regs.pc = pop16();
   }
   void rts() { regs.pc = pop16(); }
   void sbc(uint8_t right) {
     // TODO: Decimal
     fast_t value = right ^ 0xFF;
-    fast_t result = regs.a + value + (regs.f & kCFlag);
+    fast_t result = regs.a + value + regs.fc;
     // TODO: overflow
-    regs.f = (regs.f & ~kCFlag) | ((result >> 8) & kCFlag);
+    regs.fc = (result >> 8) & kCFlag;
     regs.a = result;
     set_sz(result);
   }
-  void sec() { regs.f |= kCFlag; }
-  void sed() { regs.f |= kDFlag; }
-  void sei() { regs.f |= kIFlag; }
+  void sec() { regs.fc = kCFlag; }
+  void sed() { regs.fo |= kDFlag; }
+  void sei() { regs.fo |= kIFlag; }
   void sta(Indirect right) { right.write(regs.a); }
   void sta(uint8_t& right) { right = regs.a; }
   void stx(Indirect right) { right.write(regs.x); };
