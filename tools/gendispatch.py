@@ -96,17 +96,18 @@ def remap_operand(operands: list[str]):
     return f"{cname('_'.join(operands))}()"
 
 
-def parse(opcodes):
-    top = doc.parse_file(opcodes, parse_all=True).as_list()
-    for section in top:
-        if section[0] == "opcodes":
-            for opcode in section[1:]:
-                if isinstance(opcode[0], int):
-                    yield Instruction(
-                        opcode=opcode[1],
-                        operands=[opcode[2]] if len(opcode) > 2 else [],
-                        bytes=[opcode[0]],
-                    )
+def parse(opcodes: list):
+    for ops in opcodes:
+        top = doc.parse_file(ops, parse_all=True).as_list()
+        for section in top:
+            if section[0] == "opcodes":
+                for opcode in section[1:]:
+                    if isinstance(opcode[0], int):
+                        yield Instruction(
+                            opcode=opcode[1],
+                            operands=[opcode[2]] if len(opcode) > 2 else [],
+                            bytes=[opcode[0]],
+                        )
 
 
 def goto_prefix(emit):
@@ -164,9 +165,9 @@ def goto_implement(emit, top):
 
 
 @click.command()
-@click.option("--opcodes", required=True, type=click.File(mode="r"))
+@click.option("--opcodes", required=True, multiple=True, type=click.File(mode="r"))
 @click.option("--out", required=True, type=click.File(mode="w", lazy=True, atomic=True))
-def main(opcodes, out):
+def main(opcodes: list, out):
     def emit(*args):
         print(*args, file=out)
 

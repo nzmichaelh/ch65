@@ -215,6 +215,7 @@ class W65C02v1 {
   void bpl(int8_t right) { br(right, (regs.fnz & kNFlag) == 0); }
   void bvc(uint8_t right) { br(right, (regs.fo & kVFlag) == 0); }
   void bvs(uint8_t right) { br(right, (regs.fo & kVFlag) != 0); }
+  void bra(int8_t right) { br(right, true); }
   void clc() { regs.fc = 0; }
   void cld() { regs.fo &= ~kDFlag; }
   void cli() { regs.fo &= ~kIFlag; }
@@ -281,6 +282,8 @@ class W65C02v1 {
   }
   void pha() { push8(regs.a); }
   void php() { push8(regs.fc | regs.fnz | regs.fo | kBFlag); }
+  void phy() { push8(regs.y); }
+  void phx() { push8(regs.x); }
   void pla() {
     regs.a = pop8();
     set_sz(regs.a);
@@ -291,7 +294,14 @@ class W65C02v1 {
     regs.fnz = flags & (kNFlag | kZFlag);
     regs.fo = (flags & ~(kCFlag | kNFlag | kZFlag)) | kConstantFlag;
   }
-
+  void plx() {
+    regs.x = pop8();
+    set_sz(regs.x);
+  }
+  void ply() {
+    regs.y = pop8();
+    set_sz(regs.y);
+  }
   void rol(uint8_t& right) {
     fast_t result = (right << 1) | regs.fc;
     set_sz(result);
@@ -327,6 +337,7 @@ class W65C02v1 {
   void stx(uint8_t& right) { right = regs.x; };
   void sty(Indirect right) { right.write(regs.y); }
   void sty(uint8_t& right) { right = regs.y; }
+  void stz(Indirect right) { right.write(0); }
   void tax() {
     regs.x = regs.a;
     set_sz(regs.x);
@@ -347,6 +358,16 @@ class W65C02v1 {
   void tya() {
     regs.a = regs.y;
     set_sz(regs.a);
+  }
+  void trb(Indirect right) {
+    fast_t result = ~regs.a & right.read();
+    right.write(result);
+    set_z(result);
+  }
+  void tsb(Indirect right) {
+    fast_t result = regs.a | right.read();
+    right.write(result);
+    set_z(result);
   }
   void illegal();
 

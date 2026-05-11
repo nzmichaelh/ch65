@@ -5,11 +5,13 @@ add_custom_command(
   COMMAND
   ${Python3_EXECUTABLE} ${TOP}/tools/gendispatch.py
   --opcodes=${TOP}/third_party/c64ref/src/6502/cpu_6502.txt
+  --opcodes=${TOP}/third_party/c64ref/src/6502/cpu_65c02.txt
   --out=w65c02v1-run.h &&
   ${CLANG_FORMAT} -i w65c02v1-run.h
   DEPENDS
   ${TOP}/tools/gendispatch.py
   ${TOP}//third_party/c64ref/src/6502/cpu_6502.txt
+  ${TOP}//third_party/c64ref/src/6502/cpu_65c02.txt
   VERBATIM
 )
 

@@ -51,8 +51,8 @@ jobs:
       - name: build zephyr apple1 linkw
         run: |
           . venv/bin/activate
-          cd ch65 && west build -p -b linkw target/zephyr/apple1 -t rom_report
+          cd ch65 && PATH=$PWD/third_party/cc65/bin:$PATH west build -p -b linkw target/zephyr/apple1 -t rom_report
       - name: build zephyr apple1 ch32v006evt
         run: |
           . venv/bin/activate
-          cd ch65 && west build -p -b ch32v006evt target/zephyr/apple1 -t rom_report
+          cd ch65 && PATH=$PWD/third_party/cc65/bin:$PATH west build -p -b ch32v006evt target/zephyr/apple1 -t rom_report
