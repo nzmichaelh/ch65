@@ -1,3 +1,6 @@
+// Copyright 2026 Michael Hope <michaelh@juju.nz>
+// SPDX-License-Identifier: MIT
+
 #include <zephyr/drivers/uart.h>
 #include <zephyr/kernel.h>
 #include <zephyr/sys/ring_buffer.h>

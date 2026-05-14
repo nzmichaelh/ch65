@@ -1,3 +1,6 @@
+# Copyright 2026 Michael Hope <michaelh@juju.nz>
+# SPDX-License-Identifier: MIT
+
 import serial
 import pexpect.fdpexpect
 import sys

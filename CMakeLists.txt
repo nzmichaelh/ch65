@@ -1,3 +1,6 @@
+# Copyright 2026 Michael Hope <michaelh@juju.nz>
+# SPDX-License-Identifier: MIT
+
 cmake_minimum_required(VERSION 4.2)
 project(ch81 LANGUAGES CXX)
 

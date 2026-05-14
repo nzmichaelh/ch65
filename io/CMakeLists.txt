@@ -1,3 +1,6 @@
+# Copyright 2026 Michael Hope <michaelh@juju.nz>
+# SPDX-License-Identifier: MIT
+
 add_library(linux_conio
     ${CMAKE_SOURCE_DIR}/third_party/linux_conio/linux_conio.cpp
     ${CMAKE_SOURCE_DIR}/third_party/linux_conio/linux_conio.h

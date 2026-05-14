@@ -1,3 +1,6 @@
+# Copyright 2026 Michael Hope <michaelh@juju.nz>
+# SPDX-License-Identifier: MIT
+
 import sys
 import pprint
 import dataclasses

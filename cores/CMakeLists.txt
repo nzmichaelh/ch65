@@ -1,3 +1,6 @@
+# Copyright 2026 Michael Hope <michaelh@juju.nz>
+# SPDX-License-Identifier: MIT
+
 find_program(CLANG_FORMAT clang-format REQUIRED)
 
 add_custom_command(

@@ -1,3 +1,8 @@
+/*
+ * Copyright 2026 Michael Hope <michaelh@juju.nz>
+ * SPDX-License-Identifier: MIT
+ */
+
 #pragma once
 
 // Console is a UTF-8 console that's controlled by ANSI escape codes.
